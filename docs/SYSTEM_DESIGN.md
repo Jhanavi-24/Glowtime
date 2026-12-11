@@ -29,7 +29,7 @@ The UI in the Lovable prototype is the target look. We are rebuilding it as our 
 | **Anyone else's photos** | ❌ | ❌ | ❌ |
 | Other users' notes / routine text | ❌ | ❌ | ❌ |
 | User list (name, email, signup date, last active, photo *count*) | ❌ | ✅ | ❌ |
-| Disable / re-enable an account, trigger password reset | ❌ | ✅ | ❌ |
+| Disable / re-enable an account, trigger password reset (reset: Phase 6) | ❌ | ✅ | ❌ |
 | Delete an account (with all data) on request | own only | ✅ (audited) | ❌ |
 | Aggregate metrics (signups, DAU, day-15 completion rate) | ❌ | ✅ | ✅ |
 | System health, error logs, background jobs | ❌ | ❌ | ✅ |
@@ -224,7 +224,7 @@ Admin metrics come from a `SECURITY DEFINER` SQL function that returns **counts 
    - journey length: **7 / 15 / 30 days**;
    - **photo passcode setup**: the user sets a passcode, and is shown a recovery code once that they must save (§6.1);
    - optional daily reminder email time.
-3. Admins **must enable MFA (TOTP)**. `/admin` and `/dev` are blocked until the session is `aal2` (Phase 4).
+3. Admins **must enable MFA (TOTP)**. `/admin` and `/dev` are blocked until the session is `aal2`. The database enforces this too: every staff function calls `assert_staff()`, which requires the admin role **and** the JWT claim `aal = 'aal2'` (built in Phase 4).
 
 ### 5.2 Unlocking the photo key on a device
 - On a new device or browser, after logging in, the user enters their **photo passcode** once. The browser derives a key from it, unwraps the photo key, and stores it in IndexedDB as a **non-extractable** CryptoKey. Scripts can use it but cannot read it out.
@@ -346,7 +346,8 @@ photo key (random 256-bit AES key, made in the browser, never sent in plain form
 
 ### 7.2 Admin panel `/admin` (role `admin` + MFA)
 - **Dashboard**: total users, active this week, photos uploaded today, % of users who reach their unlock day.
-- **Users**: searchable table with name, email, joined, last active, day count, photo count, status. Actions: disable/enable, send password reset, delete account (typed confirmation).
+- **Users**: searchable table with name, email, joined, last active, day count, photo count, status. Actions: disable/enable, delete account (typed confirmation: the account's email). Admin accounts and your own can't be changed from the panel. **Send password reset** moves to Phase 6: with Supabase's default email templates a reset link only works in the browser that asked for it, so a server-sent link would fail until custom templates (Resend) are in place. Users can still use *Forgot password* themselves.
+- **How actions run**: server functions in `app/admin/actions.ts` re-check the caller (signed in, admin role, `aal2`) on every call, then use the service role: disable = Supabase Auth ban + `profiles.status`; delete = remove every file in `face-photos/{uid}/`, then delete the auth user (cascades to all rows). Each writes an `audit_log` row with no personal content.
 - **Audit log**: who did what, when.
 - **No photo viewer exists in the admin panel**, by design.
 
@@ -379,7 +380,7 @@ Developers work on real data only through aggregates. Local and staging environm
 | `POST /api/admin/users/:id/{disable,enable,reset,delete}` | admin | account actions (audited) |
 | `GET  /api/dev/health` · `/jobs` · `PATCH /api/dev/flags/:key` | admin | ops |
 
-Every handler: (1) checks the session, (2) checks the role for `/admin` and `/dev`, (3) uses the **user-scoped** Supabase client so RLS applies. Only account deletion and cleanup jobs use the service role.
+Every handler: (1) checks the session, (2) checks the role for `/admin` and `/dev`, (3) uses the **user-scoped** Supabase client so RLS applies. Only admin account actions (disable, enable, delete, after the caller is verified as an admin at `aal2`) and cleanup jobs use the service role.
 
 ---
 

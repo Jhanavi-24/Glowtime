@@ -52,6 +52,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const { account, error, reload } = useAccount();
   const [key, setKey] = useState<{ key: CryptoKey; keyVersion: number } | null>(null);
+  const [isAdmin, setIsAdmin] = useState(false);
 
   useEffect(() => {
     if (!account) return;
@@ -59,6 +60,9 @@ export function AppShell({ children }: { children: ReactNode }) {
       router.replace("/onboarding");
       return;
     }
+    getSupabase()
+      .rpc("is_admin")
+      .then(({ data }) => setIsAdmin(data === true));
     loadKey(account.user.id).then((stored) => {
       if (stored) setKey(stored);
       else router.replace(`/unlock?next=${encodeURIComponent(window.location.pathname)}`);
@@ -84,7 +88,14 @@ export function AppShell({ children }: { children: ReactNode }) {
               </Link>
             ))}
           </nav>
-          <button onClick={signOut} className="text-sm text-muted hover:text-ink sm:text-base">Sign out</button>
+          <div className="flex items-center gap-4">
+            {isAdmin && (
+              <Link href="/admin" className="rounded-full bg-sun/40 px-3 py-1 text-sm font-medium hover:bg-sun/60">
+                Admin
+              </Link>
+            )}
+            <button onClick={signOut} className="text-sm text-muted hover:text-ink sm:text-base">Sign out</button>
+          </div>
         </div>
       </header>
       <nav

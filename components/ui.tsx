@@ -114,6 +114,9 @@ export function Spinner({ label = "Loading…" }: { label?: string }) {
 }
 
 export function errorMessage(err: unknown): string {
+  if (err && typeof err === "object" && "code" in err && err.code === "user_banned") {
+    return "This account has been disabled. Contact support if you think this is a mistake.";
+  }
   if (err && typeof err === "object" && "message" in err && typeof err.message === "string") {
     return err.message;
   }

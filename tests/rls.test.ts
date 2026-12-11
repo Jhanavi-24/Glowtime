@@ -5,6 +5,7 @@
 // Run with:
 //   SUPABASE_TEST_URL=... SUPABASE_TEST_PUBLISHABLE_KEY=... SUPABASE_TEST_SECRET_KEY=... npm run test:rls
 
+import { createHmac } from "node:crypto";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { toPgBytea } from "@/lib/crypto/bytes";
@@ -21,6 +22,19 @@ const run = Date.now().toString(36);
 type TestUser = { id: string; sb: SupabaseClient };
 
 const bytes = (n: number, fill = 1) => toPgBytea(new Uint8Array(n).fill(fill));
+
+/** RFC 6238 code for a base32 secret, as an authenticator app would show it. */
+function totp(secret: string, at = Date.now()): string {
+  const alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
+  let bits = "";
+  for (const ch of secret.replace(/=+$/, "").toUpperCase()) bits += alphabet.indexOf(ch).toString(2).padStart(5, "0");
+  const key = Buffer.from(bits.match(/.{8}/g)!.map((b) => parseInt(b, 2)));
+  const counter = Buffer.alloc(8);
+  counter.writeBigUInt64BE(BigInt(Math.floor(at / 30000)));
+  const mac = createHmac("sha1", key).update(counter).digest();
+  const offset = mac[mac.length - 1] & 0xf;
+  return String((mac.readUInt32BE(offset) & 0x7fffffff) % 1_000_000).padStart(6, "0");
+}
 
 describe.skipIf(!configured)("row level security", () => {
   let service: SupabaseClient;
@@ -203,20 +217,53 @@ describe.skipIf(!configured)("row level security", () => {
     expect(badValue).not.toBeNull();
   });
 
-  it("only admins can call the staff functions, and they return no content", async () => {
-    const { error: bobError } = await bob.sb.rpc("admin_metrics");
-    expect(bobError).not.toBeNull();
+  it("staff functions refuse regular users, and admins until two-step login", async () => {
+    for (const fn of ["admin_metrics", "admin_list_users", "admin_audit_log"]) {
+      const { error: bobError } = await bob.sb.rpc(fn);
+      expect(bobError?.message).toBe("forbidden");
+      const { error: aal1Error } = await admin.sb.rpc(fn);
+      expect(aal1Error?.message).toBe("mfa_required");
+    }
+    const { error: helperError } = await bob.sb.rpc("assert_staff");
+    expect(helperError).not.toBeNull();
+  });
+
+  it("after two-step login, admins get counts and account details only", async () => {
+    const { data: factor, error: enrollError } = await admin.sb.auth.mfa.enroll({ factorType: "totp" });
+    if (enrollError) throw enrollError;
+    const { error: verifyError } = await admin.sb.auth.mfa.challengeAndVerify({
+      factorId: factor.id,
+      code: totp(factor.totp.secret),
+    });
+    if (verifyError) throw verifyError;
 
     const { data: metrics, error } = await admin.sb.rpc("admin_metrics");
     expect(error).toBeNull();
     expect(Object.keys(metrics[0]).sort()).toEqual(
-      ["new_users_7d", "onboarded_users", "photos_today", "photos_total", "total_users"].sort(),
+      [
+        "active_users_7d", "disabled_users", "new_users_7d", "onboarded_users", "photos_today",
+        "photos_total", "reached_unlock", "total_users", "users_with_photos",
+      ].sort(),
     );
 
     const { data: users } = await admin.sb.rpc("admin_list_users");
     const aliceRow = users.find((u: { id: string }) => u.id === alice.id);
     expect(aliceRow.photo_count).toBe(1);
-    expect(Object.keys(aliceRow)).not.toContain("note_enc");
+    expect(aliceRow.journey_days).toBe(1);
+    for (const column of Object.keys(aliceRow)) {
+      expect(column).not.toMatch(/note|iv|path|key|name_enc/);
+    }
+
+    const { error: auditError } = await admin.sb.rpc("admin_audit_log", { max_rows: 5 });
+    expect(auditError).toBeNull();
+
+    // Two-step login doesn't open anyone's content either.
+    const { data: photos } = await admin.sb.from("photos").select("*").eq("user_id", alice.id);
+    expect(photos ?? []).toEqual([]);
+    const { data: file } = await admin.sb.storage.from(BUCKET).download(alicePhotoPath);
+    expect(file).toBeNull();
+    const { error: auditWrite } = await admin.sb.from("audit_log").insert({ action: "user.delete" });
+    expect(auditWrite).not.toBeNull();
   });
 
   it("signed-out visitors see nothing", async () => {

@@ -15,9 +15,9 @@ Full design: [docs/SYSTEM_DESIGN.md](docs/SYSTEM_DESIGN.md)
 | 1. Foundation | Schema + privacy rules, sign-in (email, Google), onboarding, photo passcode + recovery code, settings | ✅ built |
 | 2. Daily loop | Routine editor, today's photo (camera, encrypt, upload), checklist, notes, streak | ✅ built |
 | 3. Progress | Timeline, compare two days, before & after slider, day-by-day scrubber | ✅ built |
-| 4. Admin | Metrics, user management, audit log, MFA | next |
-| 5. Developer console | Health, jobs, flags, seed tools | |
-| 6. Polish | PWA, reminder emails, export, account deletion | |
+| 4. Admin | Two-step login (TOTP), metrics, user list, disable/enable/delete accounts, audit log | ✅ built |
+| 5. Developer console | Health, jobs, flags, seed tools | next |
+| 6. Polish | Reminder emails (Resend), admin "send password reset", export, delete my account | |
 
 ## Stack
 
@@ -29,8 +29,10 @@ Next.js 16 (App Router) · Supabase (Postgres + RLS, Auth, Storage) · Tailwind 
 Go to [supabase.com](https://supabase.com), create a free project, and wait for it to finish starting.
 
 ### 2. Create the database
-In the Supabase dashboard open **SQL Editor**, paste the whole of
-[`supabase/migrations/20261210000000_init.sql`](supabase/migrations/20261210000000_init.sql) and click **Run**.
+In the Supabase dashboard open **SQL Editor**, run each file in
+[`supabase/migrations/`](supabase/migrations/) **in order** (paste the whole file, click **Run**):
+1. [`20261210000000_init.sql`](supabase/migrations/20261210000000_init.sql): tables, privacy rules, photo storage
+2. [`20261211000000_admin.sql`](supabase/migrations/20261211000000_admin.sql): admin panel functions (needs two-step login)
 
 (Or with the CLI: `npx supabase init`, then `npx supabase link --project-ref <your-ref>` and `npx supabase db push`.)
 
@@ -56,6 +58,11 @@ cp .env.example .env.local
 Fill in `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` from **Project Settings → API Keys**.
 Never put the **secret** key in a `NEXT_PUBLIC_` variable.
 
+For the admin panel's account actions (disable, enable, delete), also set `SUPABASE_SECRET_KEY` to the
+**secret** key (`sb_secret_…`). It is read only by server code. On Vercel, add it under **Settings →
+Environment Variables** (tick *Sensitive*), then redeploy. Without it, the admin panel still shows counts,
+users and the audit log; the action buttons are switched off.
+
 ### 5. Run it
 ```bash
 npm install
@@ -70,6 +77,15 @@ insert into public.user_roles (user_id, role)
 select id, 'admin' from auth.users where email = 'you@example.com';
 ```
 Admins get aggregate numbers and account details only. **There is no way to view anyone's photos.**
+
+Then open **/admin** (an **Admin** button appears in the header). The first time, it asks you to set up
+**two-step login** with an authenticator app (Google Authenticator, Microsoft Authenticator, 1Password, Authy…);
+after that it asks for a 6-digit code each new session. Finishing setup signs your other devices out once.
+If you lose the authenticator, remove the factor in Supabase → **Authentication → Users → you → MFA factors**.
+
+The admin panel has: **Overview** (counts), **Users** (name, email, joined, last photo, journey day, photo count,
+status; disable / re-enable / delete with typed confirmation), and **Audit log** (every admin action).
+Admin accounts and your own can't be changed from the panel.
 
 ## Tests
 
@@ -93,9 +109,10 @@ app/
   onboarding/      name, journey length, timezone, photo passcode, recovery code
   unlock/          enter passcode on a new device, recovery code, start over
   (app)/           signed-in shell + Today, Progress, My routine, Settings
+  admin/           admin panel: two-step gate, overview, users, audit log; actions.ts (server, audited)
 lib/
   crypto/          key wrapping (Argon2id + AES-GCM), encryption, on-device keystore
-  supabase/        browser + server clients
+  supabase/        browser + server clients; admin.ts = service role (server-only)
   data.ts          profile and key queries (run as the user, so RLS applies)
   journey.ts       day number, streak, unlock rules
 proxy.ts           session refresh + sign-in redirects
