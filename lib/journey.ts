@@ -1,18 +1,24 @@
 // Day counting, streaks and unlock rules. Dates are 'YYYY-MM-DD' strings in the
 // user's own timezone, so "today" means today where the user is.
 
+import { getDayOffset } from "./test-clock";
+
 export type UnlockDay = 7 | 15 | 30;
 export const UNLOCK_DAYS: UnlockDay[] = [7, 15, 30];
 
-/** Today's date in a timezone, as YYYY-MM-DD. */
-export function todayIn(timeZone: string, now: Date = new Date()): string {
+/**
+ * Today's date in a timezone, as YYYY-MM-DD. Without an explicit `now`, the
+ * development test clock (if set) moves this forward.
+ */
+export function todayIn(timeZone: string, now?: Date): string {
   // en-CA formats as YYYY-MM-DD
-  return new Intl.DateTimeFormat("en-CA", {
+  const date = new Intl.DateTimeFormat("en-CA", {
     timeZone,
     year: "numeric",
     month: "2-digit",
     day: "2-digit",
-  }).format(now);
+  }).format(now ?? new Date());
+  return now ? date : addDays(date, getDayOffset());
 }
 
 function toUtcDays(date: string): number {

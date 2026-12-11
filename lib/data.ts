@@ -98,6 +98,15 @@ export async function saveKeyRecord(sb: SupabaseClient, userId: string, record: 
  * The routine and profile are kept.
  */
 export async function startOverWithoutPhotos(sb: SupabaseClient, userId: string) {
+  await deleteJournal(sb, userId);
+  const { error: keysError } = await sb.from("user_keys").delete().eq("user_id", userId);
+  if (keysError) throw keysError;
+  const { error: profileError } = await sb.from("profiles").update({ onboarded_at: null }).eq("id", userId);
+  if (profileError) throw profileError;
+}
+
+/** Deletes every photo, note and check-off. The routine, profile and keys are kept. */
+export async function deleteJournal(sb: SupabaseClient, userId: string) {
   // Storage objects first, so no orphaned ciphertext is left behind.
   for (;;) {
     const { data: objects, error } = await sb.storage.from(PHOTO_BUCKET).list(userId, { limit: 100 });
@@ -111,8 +120,4 @@ export async function startOverWithoutPhotos(sb: SupabaseClient, userId: string)
   // Deleting entries cascades to photos and routine checks.
   const { error: entriesError } = await sb.from("daily_entries").delete().eq("user_id", userId);
   if (entriesError) throw entriesError;
-  const { error: keysError } = await sb.from("user_keys").delete().eq("user_id", userId);
-  if (keysError) throw keysError;
-  const { error: profileError } = await sb.from("profiles").update({ onboarded_at: null }).eq("id", userId);
-  if (profileError) throw profileError;
 }

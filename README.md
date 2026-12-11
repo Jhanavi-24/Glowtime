@@ -13,9 +13,9 @@ Full design: [docs/SYSTEM_DESIGN.md](docs/SYSTEM_DESIGN.md)
 | Phase | Scope | State |
 |---|---|---|
 | 1. Foundation | Schema + privacy rules, sign-in (email, Google), onboarding, photo passcode + recovery code, settings | ✅ built |
-| 2. Daily loop | Routine editor, today's photo (camera, encrypt, upload), checklist, notes, streak | next |
-| 3. Progress | Timeline, compare two days, before & after slider, day-by-day scrubber | |
-| 4. Admin | Metrics, user management, audit log, MFA | |
+| 2. Daily loop | Routine editor, today's photo (camera, encrypt, upload), checklist, notes, streak | ✅ built |
+| 3. Progress | Timeline, compare two days, before & after slider, day-by-day scrubber | ✅ built |
+| 4. Admin | Metrics, user management, audit log, MFA | next |
 | 5. Developer console | Health, jobs, flags, seed tools | |
 | 6. Polish | PWA, reminder emails, export, account deletion | |
 

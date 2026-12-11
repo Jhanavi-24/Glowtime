@@ -9,7 +9,7 @@ export function Logo({ size = "md" }: { size?: "md" | "lg" }) {
   const text = size === "lg" ? "text-3xl" : "text-2xl";
   return (
     <span className="inline-flex items-center gap-2.5">
-      <span className={cx(box, "grid place-items-center rounded-xl bg-accent text-cream")} aria-hidden>
+      <span className={cx(box, "grid place-items-center rounded-xl bg-gradient-to-br from-sky to-accent text-white")} aria-hidden>
         <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2.4">
           <circle cx="12" cy="12" r="7.5" />
           <path d="M12 4.5v15" />
@@ -22,7 +22,7 @@ export function Logo({ size = "md" }: { size?: "md" | "lg" }) {
 
 export function Card({ children, className }: { children: ReactNode; className?: string }) {
   return (
-    <div className={cx("rounded-3xl border border-line bg-card p-6 shadow-[0_8px_30px_-12px_rgba(90,50,30,0.15)] sm:p-8", className)}>
+    <div className={cx("rounded-2xl border border-line bg-card p-5 shadow-[0_6px_24px_-14px_rgba(31,58,71,0.18)]", className)}>
       {children}
     </div>
   );

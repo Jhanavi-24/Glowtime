@@ -7,6 +7,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { fromPgBytea, toPgBytea } from "../crypto/bytes";
 import { decryptBytes, encryptBytes } from "../crypto/encrypt";
+import { ensureEntry } from "../journal";
 import { PHOTO_BUCKET } from "../supabase/env";
 import { sniffImageType, type ProcessedPhoto } from "./process";
 
@@ -83,18 +84,13 @@ export async function savePhoto(
   // 1. Encrypt on this device.
   const [full, thumb] = await Promise.all([encryptBytes(key, photo.full), encryptBytes(key, photo.thumb)]);
 
-  // 2. The day's entry (created on the first photo or check-off of the day).
-  const { data: entry, error: entryError } = await sb
-    .from("daily_entries")
-    .upsert({ user_id: userId, entry_date: entryDate }, { onConflict: "user_id,entry_date" })
-    .select("id")
-    .single<{ id: string }>();
-  if (entryError) throw entryError;
+  // 2. The day's entry (created on the first photo, check-off or note of the day).
+  const entryId = await ensureEntry(sb, userId, entryDate);
 
   const { data: previous, error: previousError } = await sb
     .from("photos")
     .select("storage_path, thumb_path")
-    .eq("entry_id", entry.id)
+    .eq("entry_id", entryId)
     .maybeSingle<{ storage_path: string; thumb_path: string }>();
   if (previousError) throw previousError;
 
@@ -111,7 +107,7 @@ export async function savePhoto(
       {
         id: photoId,
         user_id: userId,
-        entry_id: entry.id,
+        entry_id: entryId,
         storage_path: storagePath,
         thumb_path: thumbPath,
         iv: toPgBytea(full.iv),

@@ -9,6 +9,9 @@ import { listPhotos, savePhoto, type PhotoMeta } from "@/lib/photos/store";
 import { useDecryptedPhoto } from "@/lib/photos/use-decrypted-photo";
 import { getSupabase } from "@/lib/supabase/client";
 import { useApp } from "../app-shell";
+import { DayPanel } from "./day-panel";
+
+const SMALL = "px-4 py-2 text-sm";
 
 type Pending = { photo: ProcessedPhoto; url: string; source: "camera" | "upload" };
 
@@ -52,12 +55,13 @@ export function TodayView() {
   const guide = useDecryptedPhoto(cameraOpen ? (todayPhoto ?? previousPhoto) : null, "full", photoKey);
 
   const status = journeyStatus(photos?.map((p) => p.entryDate) ?? [], profile.unlock_day, today);
+  // Formatted from `today` (not the clock) so it follows the development test clock too.
   const dateLabel = new Intl.DateTimeFormat("en-GB", {
     weekday: "long",
     day: "numeric",
     month: "long",
-    timeZone: profile.timezone,
-  }).format(new Date());
+    timeZone: "UTC",
+  }).format(new Date(`${today}T00:00:00Z`));
 
   function stage(photo: ProcessedPhoto, source: Pending["source"]) {
     setError(null);
@@ -108,101 +112,102 @@ export function TodayView() {
   };
   const chooseFile = () => fileInput.current?.click();
 
+  const progress = Math.min(100, (status.today / profile.unlock_day) * 100);
+
   return (
-    <div className="space-y-8">
+    <div className="space-y-5">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <p className="text-muted">{dateLabel}</p>
-          <h1 className="mt-1 text-4xl font-bold sm:text-5xl">
+          <p className="text-sm text-muted">{dateLabel}</p>
+          <h1 className="mt-0.5 text-3xl font-bold">
             Hi {profile.display_name}, it&apos;s day {status.today}
           </h1>
         </div>
-        {status.streak > 0 && (
-          <span className="rounded-full bg-accent-soft px-4 py-2 font-medium">
-            {status.streak}-day streak
-          </span>
-        )}
+        <div className="flex min-w-64 flex-1 flex-col gap-2 sm:max-w-sm">
+          <div className="flex items-center justify-between gap-2 text-sm">
+            <span className="font-medium">
+              {status.beforeAfterUnlocked
+                ? "Before & after is ready on Progress"
+                : `${status.daysUntilUnlock} ${status.daysUntilUnlock === 1 ? "day" : "days"} until your before & after`}
+            </span>
+            {status.streak > 0 && (
+              <span className="shrink-0 rounded-full bg-sun px-2.5 py-0.5 text-xs font-medium text-ink">
+                {status.streak}-day streak
+              </span>
+            )}
+          </div>
+          <div
+            className="h-2 rounded-full bg-line"
+            role="progressbar"
+            aria-label={`Day ${Math.min(status.today, profile.unlock_day)} of ${profile.unlock_day}`}
+            aria-valuenow={Math.round(progress)}
+          >
+            <div className="h-full rounded-full bg-gradient-to-r from-sun via-peach to-coral transition-all" style={{ width: `${progress}%` }} />
+          </div>
+        </div>
       </div>
 
-      <Card>
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <p className="font-medium">
-            {status.beforeAfterUnlocked
-              ? "Your before & after is ready on the Progress page"
-              : `${status.daysUntilUnlock} ${status.daysUntilUnlock === 1 ? "day" : "days"} until your before & after`}
-          </p>
-          <p className="text-muted">
-            Day {Math.min(status.today, profile.unlock_day)} of {profile.unlock_day}
-          </p>
-        </div>
-        <div className="mt-4 h-2.5 rounded-full bg-accent-soft">
-          <div
-            className="h-full rounded-full bg-accent transition-all"
-            style={{ width: `${Math.min(100, (status.today / profile.unlock_day) * 100)}%` }}
-          />
-        </div>
-      </Card>
+      <div className="grid items-start gap-5 md:grid-cols-2 xl:grid-cols-3">
+        <Card>
+          <div className="flex items-baseline justify-between gap-2">
+            <h2 className="text-xl font-bold">Today&apos;s photo</h2>
+            <p className="flex items-center gap-1 text-xs text-muted" title="Encrypted on this device. Only you can see it.">
+              <svg viewBox="0 0 24 24" className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden>
+                <rect x="5" y="11" width="14" height="10" rx="2" />
+                <path d="M8 11V7a4 4 0 0 1 8 0v4" />
+              </svg>
+              Only you can see it
+            </p>
+          </div>
 
-      <Card>
-        <div className="flex flex-wrap items-baseline justify-between gap-2">
-          <h2 className="text-3xl font-bold">Today&apos;s photo</h2>
-          <p className="flex items-center gap-1.5 text-sm text-muted">
-            <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden>
-              <rect x="5" y="11" width="14" height="10" rx="2" />
-              <path d="M8 11V7a4 4 0 0 1 8 0v4" />
-            </svg>
-            Encrypted on this device. Only you can see it.
-          </p>
-        </div>
+          <div className="mx-auto mt-4 max-w-[17rem]">
+            <PhotoFrame
+              url={pending?.url ?? shown.url}
+              loading={photos === null || shown.loading || processing}
+              label={processing ? "Preparing photo…" : "Loading…"}
+            />
+          </div>
 
-        <div className="mt-6 grid gap-6 sm:grid-cols-[minmax(0,20rem)_1fr] sm:items-start">
-          <PhotoFrame
-            url={pending?.url ?? shown.url}
-            loading={photos === null || shown.loading || processing}
-            label={processing ? "Preparing photo…" : "Loading…"}
-          />
-
-          <div className="space-y-4">
+          <div className="mt-4 space-y-3 text-sm">
             {pending ? (
               <>
-                <p>
-                  {todayPhoto
-                    ? "Happy with this one? It will replace today's earlier photo."
-                    : "Happy with this one? Save it as today's photo."}
-                </p>
-                <div className="flex flex-wrap gap-3">
-                  <Button onClick={save} busy={saving}>Save photo</Button>
+                <p>{todayPhoto ? "This will replace today's earlier photo." : "Happy with this one?"}</p>
+                <div className="flex flex-wrap gap-2">
+                  <Button className={SMALL} onClick={save} busy={saving}>Save photo</Button>
                   <Button
                     variant="secondary"
+                    className={SMALL}
                     disabled={saving}
                     onClick={() => (pending.source === "camera" ? openCamera() : chooseFile())}
                   >
                     {pending.source === "camera" ? "Retake" : "Choose another"}
                   </Button>
-                  <Button variant="secondary" disabled={saving} onClick={() => setPending(null)}>
+                  <Button variant="secondary" className={SMALL} disabled={saving} onClick={() => setPending(null)}>
                     Cancel
                   </Button>
                 </div>
               </>
             ) : todayPhoto ? (
               <>
-                <p>{justSaved ? "Saved. See you tomorrow!" : "You've taken today's photo."}</p>
+                <p className="text-muted">{justSaved ? "Saved. See you tomorrow!" : "You've taken today's photo."}</p>
                 {shown.error && <Notice tone="error">{shown.error}</Notice>}
-                <div className="flex flex-wrap gap-3">
-                  <Button variant="secondary" onClick={openCamera}>Retake</Button>
-                  <Button variant="secondary" onClick={chooseFile} disabled={processing}>Upload instead</Button>
+                <div className="flex flex-wrap gap-2">
+                  <Button variant="secondary" className={SMALL} onClick={openCamera}>Retake</Button>
+                  <Button variant="secondary" className={SMALL} onClick={chooseFile} disabled={processing}>
+                    Upload instead
+                  </Button>
                 </div>
               </>
             ) : (
               <>
-                <p>
+                <p className="text-muted">
                   {status.photoCount === 0
-                    ? "This is your day 1 photo, the “before” you'll compare against. Face the camera in soft, even light with clean skin."
-                    : "Take today's photo in the same spot and light as before."}
+                    ? "Your day 1 “before” photo. Face the camera in soft, even light with clean skin."
+                    : "Same spot and light as before."}
                 </p>
-                <div className="flex flex-wrap gap-3">
-                  <Button onClick={openCamera} disabled={photos === null}>Take photo</Button>
-                  <Button variant="secondary" onClick={chooseFile} disabled={photos === null || processing}>
+                <div className="flex flex-wrap gap-2">
+                  <Button className={SMALL} onClick={openCamera} disabled={photos === null}>Take photo</Button>
+                  <Button variant="secondary" className={SMALL} onClick={chooseFile} disabled={photos === null || processing}>
                     Upload
                   </Button>
                 </div>
@@ -210,16 +215,18 @@ export function TodayView() {
             )}
             {error && <Notice tone="error">{error}</Notice>}
           </div>
-        </div>
 
-        <input
-          ref={fileInput}
-          type="file"
-          accept="image/*"
-          className="hidden"
-          onChange={(e) => onFileChosen(e.target.files?.[0])}
-        />
-      </Card>
+          <input
+            ref={fileInput}
+            type="file"
+            accept="image/*"
+            className="hidden"
+            onChange={(e) => onFileChosen(e.target.files?.[0])}
+          />
+        </Card>
+
+        <DayPanel userId={user.id} date={today} photoKey={photoKey} />
+      </div>
 
       {cameraOpen && (
         <CameraCapture

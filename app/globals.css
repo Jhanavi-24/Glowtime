@@ -1,16 +1,28 @@
 @import "tailwindcss";
 
-/* Glowlog palette: warm cream, terracotta accent, deep brown ink */
+/*
+ * Glowlog palette: sky blue, sunshine, peach and coral.
+ * The four palette colours are used as they are for fills and decoration.
+ * Text and buttons use deeper shades of them so they stay readable
+ * (at least 4.5:1 contrast against white).
+ */
 @theme inline {
-  --color-cream: #fbf5ef;
-  --color-card: #fffbf7;
-  --color-line: #ecdfd4;
-  --color-ink: #2b1d17;
-  --color-muted: #7a6a60;
-  --color-accent: #a65438;
-  --color-accent-dark: #8c4329;
-  --color-accent-soft: #f3e4d8;
-  --color-danger: #b3261e;
+  /* Palette (decorative fills: logo, progress bar, badges) */
+  --color-sky: #5a9cb5;
+  --color-sun: #face68;
+  --color-peach: #faac68;
+  --color-coral: #fa6868;
+
+  /* Interface */
+  --color-cream: #fffbf3;
+  --color-card: #ffffff;
+  --color-line: #efe4d3;
+  --color-ink: #1f3a47;
+  --color-muted: #5b6e77;
+  --color-accent: #357590; /* deeper sky: buttons, links, focus */
+  --color-accent-dark: #2a5f75;
+  --color-accent-soft: #e4f0f5;
+  --color-danger: #c94545; /* deeper coral */
 
   --font-sans: var(--font-dm-sans);
   --font-serif: var(--font-fraunces);

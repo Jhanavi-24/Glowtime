@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { createContext, use, useEffect, useState, type ReactNode } from "react";
+import { TestClockBar } from "@/components/test-clock-bar";
 import { Logo, Notice, Spinner, errorMessage } from "@/components/ui";
 import { clearKeys, loadKey } from "@/lib/crypto/keystore";
 import { getSupabase } from "@/lib/supabase/client";
@@ -77,7 +78,8 @@ export function AppShell({ children }: { children: ReactNode }) {
           <button onClick={signOut} className="text-muted hover:text-ink">Sign out</button>
         </div>
       </header>
-      <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-10 sm:px-8">
+      {process.env.NODE_ENV === "development" && account && <TestClockBar userId={account.user.id} timezone={account.profile.timezone} />}
+      <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-6 sm:px-8">
         {error ? (
           <Notice tone="error">{errorMessage(error)}</Notice>
         ) : account && key ? (

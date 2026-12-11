@@ -15,6 +15,7 @@ import {
 import { isRemembered, saveKey } from "@/lib/crypto/keystore";
 import { getLatestKeyRecord, saveKeyRecord, updateProfile } from "@/lib/data";
 import { getSupabase } from "@/lib/supabase/client";
+import { DevBackfill } from "@/components/dev-backfill";
 import { signOut, useApp } from "../app-shell";
 
 type Status = { tone: "error" | "success"; text: string } | null;
@@ -40,20 +41,21 @@ function useAction() {
 function Section({ title, description, children }: { title: string; description?: ReactNode; children: ReactNode }) {
   return (
     <Card>
-      <h2 className="text-2xl font-bold">{title}</h2>
-      {description && <p className="mt-2 text-muted">{description}</p>}
-      <div className="mt-6">{children}</div>
+      <h2 className="text-xl font-bold">{title}</h2>
+      {description && <p className="mt-1 text-sm text-muted">{description}</p>}
+      <div className="mt-4">{children}</div>
     </Card>
   );
 }
 
 export function SettingsView() {
+  const { user, profile, photoKey, keyVersion } = useApp();
   return (
-    <div className="space-y-8">
-      <h1 className="text-4xl font-bold sm:text-5xl">Settings</h1>
-      <div className="grid gap-8 lg:grid-cols-2">
+    <div className="space-y-5">
+      <h1 className="text-3xl font-bold">Settings</h1>
+      <div className="grid items-start gap-5 lg:grid-cols-2">
         <ProfileSection />
-        <div className="space-y-8">
+        <div className="space-y-5">
           <ChangePasscodeSection />
           <RecoveryCodeSection />
           <Section title="This device">
@@ -61,6 +63,9 @@ export function SettingsView() {
           </Section>
         </div>
       </div>
+      {process.env.NODE_ENV === "development" && (
+        <DevBackfill userId={user.id} timezone={profile.timezone} photoKey={photoKey} keyVersion={keyVersion} />
+      )}
     </div>
   );
 }
