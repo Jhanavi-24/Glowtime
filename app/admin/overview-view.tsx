@@ -1,9 +1,10 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { Card, Notice, Spinner } from "@/components/ui";
-import { adminErrorMessage, percent, type AdminMetrics } from "@/lib/admin";
+import { useEffect, useState, useTransition } from "react";
+import { Button, Card, Notice, Spinner } from "@/components/ui";
+import { adminErrorMessage, percent, type ActionResult, type AdminMetrics } from "@/lib/admin";
 import { getSupabase } from "@/lib/supabase/client";
+import { sendTestReminder } from "./actions";
 
 export function OverviewView() {
   const [metrics, setMetrics] = useState<AdminMetrics | null>(null);
@@ -52,10 +53,37 @@ export function OverviewView() {
           </Card>
         ))}
       </div>
+      <TestReminder />
       <Notice>
         Photos and skin notes are encrypted on each person&apos;s device. The admin panel can&apos;t
         show them and has no way to open them.
       </Notice>
     </div>
+  );
+}
+
+function TestReminder() {
+  const [pending, start] = useTransition();
+  const [result, setResult] = useState<ActionResult | null>(null);
+  return (
+    <Card className="flex flex-wrap items-center justify-between gap-3">
+      <div>
+        <p className="font-medium">Daily reminder emails</p>
+        <p className="text-sm text-muted">Send yourself the reminder email to check the email setup.</p>
+      </div>
+      <Button
+        variant="secondary"
+        busy={pending}
+        onClick={() => start(async () => setResult(await sendTestReminder()))}
+        className="px-4 py-2"
+      >
+        Send me a test reminder
+      </Button>
+      {result && (
+        <div className="w-full">
+          <Notice tone={result.ok ? "success" : "error"}>{result.ok ? result.message : result.error}</Notice>
+        </div>
+      )}
+    </Card>
   );
 }

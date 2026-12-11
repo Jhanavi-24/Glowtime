@@ -10,6 +10,8 @@ import { PHOTO_BUCKET } from "@/lib/supabase/env";
 import { getServiceClient, serviceKeyConfigured } from "@/lib/supabase/admin";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { headers } from "next/headers";
+import { emailConfigured, sendReminder } from "@/lib/email/send";
 
 class Denied extends Error {}
 
@@ -111,5 +113,31 @@ export async function deleteAccount(targetId: string, typedEmail: string): Promi
 
     await audit(service, actorId, "user.delete", targetId, { files_removed: paths.length });
     return "Account and all its data deleted.";
+  });
+}
+
+/** Sends the reminder email to the signed-in admin, to check the email setup. */
+export async function sendTestReminder(): Promise<ActionResult> {
+  return run(async () => {
+    const actorId = await requireStaff();
+    if (!emailConfigured()) {
+      throw new Denied("Email isn't set up yet: add the SMTP_* settings and CRON_SECRET (see the README).");
+    }
+    const service = getServiceClient();
+    const { data, error } = await service.auth.admin.getUserById(actorId);
+    if (error) throw error;
+    const email = data.user.email;
+    if (!email) throw new Denied("Your account has no email address.");
+    const siteUrl = (process.env.SITE_URL || (await headers()).get("origin") || "").replace(/\/+$/, "");
+    if (!siteUrl) throw new Denied("Set SITE_URL to your site's address.");
+    await sendReminder(siteUrl, {
+      userId: actorId,
+      email,
+      name: String(data.user.user_metadata?.display_name ?? ""),
+      localDate: new Date().toISOString().slice(0, 10),
+      firstDay: null,
+      unlockDay: 15,
+    });
+    return `Test reminder sent to ${email}. Check your inbox (and spam).`;
   });
 }

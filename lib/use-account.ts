@@ -19,7 +19,7 @@ export function useAccount() {
       const sb = getSupabase();
       const { data } = await sb.auth.getUser();
       if (!data.user) {
-        router.replace(`/auth?next=${encodeURIComponent(window.location.pathname)}`);
+        router.replace(`/auth?next=${encodeURIComponent(window.location.pathname + window.location.search)}`);
         return;
       }
       const profile = await getProfile(sb, data.user.id);

@@ -43,6 +43,16 @@ export function TodayView() {
     };
   }, [user.id]);
 
+  // The reminder email links to /today?capture=1: open the camera straight away,
+  // then tidy the address so a refresh doesn't reopen it.
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    if (params.get("capture") !== "1") return;
+    window.history.replaceState(null, "", window.location.pathname);
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- reacting to the URL once on arrival
+    setCameraOpen(true);
+  }, []);
+
   // Release the unencrypted preview from memory when it's replaced or the page closes.
   useEffect(() => {
     if (!pending) return;

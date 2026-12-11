@@ -65,7 +65,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       .then(({ data }) => setIsAdmin(data === true));
     loadKey(account.user.id).then((stored) => {
       if (stored) setKey(stored);
-      else router.replace(`/unlock?next=${encodeURIComponent(window.location.pathname)}`);
+      else router.replace(`/unlock?next=${encodeURIComponent(window.location.pathname + window.location.search)}`);
     });
   }, [account, router]);
 

@@ -56,7 +56,7 @@ The UI in the Lovable prototype is the target look. We are rebuilding it as our 
 | Image processing | **In the browser** (canvas + Web Crypto) | Photos must be resized, stripped of EXIF and encrypted *before* they leave the device (E2E) |
 | Hosting | Vercel (app) + Supabase (data) | Free tiers are enough to start |
 | Errors / monitoring | Sentry | Feeds the developer console |
-| Email | Resend (via Supabase SMTP) | Verification, reset, daily reminder |
+| Email | Gmail SMTP for now (free), Resend later | Daily reminder (app); verification and reset still use Supabase's built-in sender |
 
 Everything here is standard Postgres + S3-compatible storage. If we later want to leave Supabase, the move is to self-hosted Postgres plus S3 with the same schema and policies, and NextAuth or Auth.js for auth.
 
@@ -386,6 +386,11 @@ Every handler: (1) checks the session, (2) checks the role for `/admin` and `/de
 
 ## 9. Background jobs
 - **Daily reminder email** (opt-in, the only reminder channel for now): sent at the user's chosen local time if no photo has been taken yet. Contains no photo or note content.
+  - **Schedule:** Supabase Cron (`pg_cron` + `pg_net`, free) POSTs `/api/cron/reminders` every 15 minutes with `Authorization: Bearer CRON_SECRET` (secret kept in Supabase Vault). Vercel Hobby cron only allows daily jobs, so it isn't used.
+  - **Who's due:** `claim_due_reminders()` (service role only) picks users with reminders on, active, set up, local time ≥ reminder time, no photo for their local today, and `last_reminder_on` ≠ their local today, and marks them in the same statement (`FOR UPDATE SKIP LOCKED`), so overlapping runs can't double-send. A failed send is un-claimed and retried next run.
+  - **Sending:** SMTP via nodemailer. Free now with a Gmail app password (~500/day); switching to Resend needs only new `SMTP_*` settings (and a verified domain).
+  - **Link:** `/today?capture=1` opens the camera. It does not sign anyone in; sign-in and unlock keep the link and return to it.
+  - **Unsubscribe:** HMAC-signed one-click link (`/api/reminders/unsubscribe`), plus `List-Unsubscribe` / `List-Unsubscribe-Post` headers. Opening the link shows a button; only the POST turns reminders off, so mail scanners can't do it by accident.
 - **Orphan cleanup** (nightly): delete storage objects with no matching `photos` row, such as an upload that failed halfway.
 - **Metrics rollup** (nightly): store daily counts so the admin dashboard loads fast.
 

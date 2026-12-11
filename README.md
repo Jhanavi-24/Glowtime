@@ -17,7 +17,7 @@ Full design: [docs/SYSTEM_DESIGN.md](docs/SYSTEM_DESIGN.md)
 | 3. Progress | Timeline, compare two days, before & after slider, day-by-day scrubber | ✅ built |
 | 4. Admin | Two-step login (TOTP), metrics, user list, disable/enable/delete accounts, audit log | ✅ built |
 | 5. Developer console | Health, jobs, flags, seed tools | next |
-| 6. Polish | Reminder emails (Resend), admin "send password reset", export, delete my account | |
+| 6. Polish | ✅ reminder emails (free via Gmail SMTP); admin "send password reset", export, delete my account | in progress |
 
 ## Stack
 
@@ -33,6 +33,7 @@ In the Supabase dashboard open **SQL Editor**, run each file in
 [`supabase/migrations/`](supabase/migrations/) **in order** (paste the whole file, click **Run**):
 1. [`20261210000000_init.sql`](supabase/migrations/20261210000000_init.sql): tables, privacy rules, photo storage
 2. [`20261211000000_admin.sql`](supabase/migrations/20261211000000_admin.sql): admin panel functions (needs two-step login)
+3. [`20261212000000_reminders.sql`](supabase/migrations/20261212000000_reminders.sql): daily reminder emails
 
 (Or with the CLI: `npx supabase init`, then `npx supabase link --project-ref <your-ref>` and `npx supabase db push`.)
 
@@ -87,6 +88,36 @@ The admin panel has: **Overview** (counts), **Users** (name, email, joined, last
 status; disable / re-enable / delete with typed confirmation), and **Audit log** (every admin action).
 Admin accounts and your own can't be changed from the panel.
 
+### 7. Reminder emails (free, optional)
+People who choose a reminder time get one email a day at that time, only if they haven't taken that day's
+photo. The button opens **Today** with the camera ready. Emails never contain photos or notes, and have a
+one-click **Turn off reminders** link.
+
+**a. A Gmail account to send from.** Use a new one, e.g. `glowlog.reminders@gmail.com`, not your personal
+address. Free, about 500 emails a day.
+1. Turn on **2-Step Verification**: myaccount.google.com → Security.
+2. Create an **app password**: myaccount.google.com/apppasswords → name it "Glowlog" → copy the 16 letters.
+
+**b. Settings** in `.env.local`, and in Vercel → Settings → Environment Variables (mark the secrets *Sensitive*):
+
+| Name | Value |
+|---|---|
+| `SMTP_HOST` | `smtp.gmail.com` |
+| `SMTP_PORT` | `465` |
+| `SMTP_USER` | the Gmail address |
+| `SMTP_PASS` | the app password (no spaces) |
+| `EMAIL_FROM` | optional, e.g. `Glowlog <glowlog.reminders@gmail.com>` |
+| `CRON_SECRET` | a long random string, e.g. from `openssl rand -hex 32` |
+| `SUPABASE_SECRET_KEY` | (from step 4) needed to look up who's due |
+
+Redeploy after adding them. Then **Admin → Overview → Send me a test reminder** checks the setup.
+
+**c. The schedule.** Open [`supabase/cron/reminders.sql`](supabase/cron/reminders.sql), replace `YOUR_SITE_URL`
+and `YOUR_CRON_SECRET`, and run it once in the SQL Editor. Supabase then calls the site every 15 minutes
+(free). The file also shows how to check runs and how to stop them.
+
+To move to Resend or another provider later (needs your own domain), change only the `SMTP_*` settings.
+
 ## Tests
 
 ```bash
@@ -110,6 +141,8 @@ app/
   unlock/          enter passcode on a new device, recovery code, start over
   (app)/           signed-in shell + Today, Progress, My routine, Settings
   admin/           admin panel: two-step gate, overview, users, audit log; actions.ts (server, audited)
+  api/cron/reminders/        every 15 min (Supabase Cron): email people whose reminder is due
+  api/reminders/unsubscribe/ signed one-click "turn off reminders" link
 lib/
   crypto/          key wrapping (Argon2id + AES-GCM), encryption, on-device keystore
   supabase/        browser + server clients; admin.ts = service role (server-only)
