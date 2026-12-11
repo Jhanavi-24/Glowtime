@@ -1,0 +1,30 @@
+@import "tailwindcss";
+
+/* Glowlog palette: warm cream, terracotta accent, deep brown ink */
+@theme inline {
+  --color-cream: #fbf5ef;
+  --color-card: #fffbf7;
+  --color-line: #ecdfd4;
+  --color-ink: #2b1d17;
+  --color-muted: #7a6a60;
+  --color-accent: #a65438;
+  --color-accent-dark: #8c4329;
+  --color-accent-soft: #f3e4d8;
+  --color-danger: #b3261e;
+
+  --font-sans: var(--font-dm-sans);
+  --font-serif: var(--font-fraunces);
+}
+
+body {
+  background: var(--color-cream);
+  color: var(--color-ink);
+  font-family: var(--font-dm-sans), system-ui, sans-serif;
+}
+
+h1,
+h2,
+h3 {
+  font-family: var(--font-fraunces), Georgia, serif;
+  letter-spacing: -0.01em;
+}
