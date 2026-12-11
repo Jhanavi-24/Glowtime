@@ -40,3 +40,19 @@ h3 {
   font-family: var(--font-fraunces), Georgia, serif;
   letter-spacing: -0.01em;
 }
+
+/* iPhones zoom the page when a field under 16px is focused; keep fields at 16px on phones. */
+@media (max-width: 639px) {
+  input,
+  select,
+  textarea {
+    font-size: 16px !important;
+  }
+}
+
+/* No grey flash when tapping buttons and links on phones. */
+a,
+button,
+label {
+  -webkit-tap-highlight-color: transparent;
+}
